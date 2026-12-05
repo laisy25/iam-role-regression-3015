@@ -52,6 +52,9 @@ python -m pytest
 
 ## 用例清单
 
+一次 `python -m pytest` 收集 **97 个用例 = 主文件 83 例（HTTP 参数化）+ 矩阵文件 14 例**；
+下表按组拆开，`97` 与 `83 + 14` 是同一批用例的两种口径。
+
 | 组 | 用例 | 条数 | 断言要点 |
 | --- | --- | --- | --- |
 | 允许项 | `test_allowed_permission_gate_returns_200` | 7 | 200；回显 role=opportunity_manager、scope 与矩阵一致、principal=emp-opp-tester、site=A |
