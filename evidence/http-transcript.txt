@@ -1,0 +1,20 @@
+# 真实 uvicorn 转录（2026-12-06 02:04:48）
+# base_url=http://127.0.0.1:8099，数据库=postgresql+psycopg://postgres@127.0.0.1:5544/iam3015
+# 每行：方法 路径 -> 状态码 关键响应字段
+
+GET    /healthz                                         -> 200  {"status": "ok"}  # 探活
+GET    /__probe__/opp.demand.read                       -> 200  {"code": "opp.demand.read", "org_id": "org-group-fictional", "principal_id": "emp-opp-tester", "role": "opportunity_manager", "scope": "org", "site_code": "A", "site_id": "site-hs-a"}  # 允许项，org 范围
+GET    /__probe__/opp.demand.read/records               -> 200  {"code": "opp.demand.read", "count": 9, "records": [{"amount_cents": 150000, "id": "rec-a-peer-1", "org_id": "org-group-fictional", "owner_id": "emp-colleague", "site_id": "site-hs-a", "stage": "following", "title": "虚构需求·品牌联展"}, {"amount_cents": 60000, "id": "rec-a-peer-2", "org_id": "org-group-fictional", "owner_i...  # 应见 9 条（两个会所）
+GET    /__probe__/opp.match.write/records               -> 200  {"code": "opp.match.write", "count": 3, "records": [{"amount_cents": 120000, "id": "rec-a-self-1", "org_id": "org-group-fictional", "owner_id": "emp-opp-tester", "site_id": "site-hs-a", "stage": "following", "title": "虚构需求·会员空间联营"}, {"amount_cents": 360000, "id": "rec-a-self-2", "org_id": "org-group-fictional", "own...  # 只应见本人 3 条
+GET    /__probe__/event.read/records                    -> 200  {"code": "event.read", "count": 6, "records": [{"amount_cents": 150000, "id": "rec-a-peer-1", "org_id": "org-group-fictional", "owner_id": "emp-colleague", "site_id": "site-hs-a", "stage": "following", "title": "虚构需求·品牌联展"}, {"amount_cents": 60000, "id": "rec-a-peer-2", "org_id": "org-group-fictional", "owner_id": "...  # site 范围 6 条
+GET    /__probe__/opp.assign                            -> 403  {"code": "opp.assign", "error": "permission_denied", "message": "角色 opportunity_manager 在会所 A 没有权限点 opp.assign", "principal_id": "emp-opp-tester", "reason": "permission_not_granted", "role": "opportunity_manager", "site_code": "A", "site_id": "site-hs-a"}  # 禁止项 → 403 permission_denied
+GET    /__probe__/crm.member.read                       -> 403  {"code": "crm.member.read", "error": "permission_denied", "message": "角色 opportunity_manager 在会所 A 没有权限点 crm.member.read", "principal_id": "emp-opp-tester", "reason": "permission_not_granted", "role": "opportunity_manager", "site_code": "A", "site_id": "site-hs-a"}  # 禁止项，另一条
+PATCH  /__probe__/opp.match.write/records/rec-a-peer-1  -> 404  {"code": "opp.match.write", "error": "record_not_found", "message": "记录 rec-a-peer-1 不在权限点 opp.match.write 的可见范围内", "record_id": "rec-a-peer-1"}  # 同事记录 → 404
+PATCH  /__probe__/opp.match.write/records/rec-a-self-1  -> 200  {"code": "opp.match.write", "record": {"amount_cents": 120000, "id": "rec-a-self-1", "org_id": "org-group-fictional", "owner_id": "emp-opp-tester", "site_id": "site-hs-a", "stage": "won", "title": "虚构需求·会员空间联营"}, "scope": "self"}  # 本人记录 → 200
+GET    /__probe__/opp.demand.read                       -> 403  {"code": "opp.demand.read", "error": "permission_denied", "message": "角色 - 在会所 B 没有权限点 opp.demand.read", "principal_id": "emp-opp-tester", "reason": "no_site_assignment", "site_code": "B", "site_id": "site-hs-b"}  # 切到会所 B → 403 no_site_assignment
+GET    /__probe__/opp.match.write/records               -> 403  {"code": "opp.match.write", "error": "permission_denied", "message": "角色 - 在会所 B 没有权限点 opp.match.write", "principal_id": "emp-opp-tester", "reason": "no_site_assignment", "site_code": "B", "site_id": "site-hs-b"}  # 会所 B 的记录探针也 403
+GET    /__probe__/opp.demand.read_all                   -> 404  {"code": "opp.demand.read_all", "error": "unknown_permission", "message": "权限点未在 catalog 登记: opp.demand.read_all"}  # 未登记的权限码 → 404
+GET    /__probe__/opp.demand.read                       -> 400  {"error": "site_header_required", "message": "缺少 X-Site-Id 头"}  # 缺 X-Site-Id → 400
+
+种子：10 行演示记录（会所 A 本人 3、会所 A 同事 3、会所 B 3、软删 1）。
+口径：opp.demand.read 的 org 范围来自会所 A 的任职，只在 X-Site-Id=A 时成立。

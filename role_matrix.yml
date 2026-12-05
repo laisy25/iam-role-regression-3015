@@ -1,0 +1,127 @@
+# 角色矩阵种子（本单唯一权限事实来源）
+#
+# 用途：
+#   1) 被测桩 app/matrix.py 启动时加载，require_permission 依赖的判定全部读这里；
+#   2) pytest 的期望值也从 contract 段读取，并用任务书里的 19 个权限点反向核对，
+#      矩阵被误改（多授权、漏授权、范围从 self 变 org）会直接变成红色用例；
+#   3) test_data 段是本单的虚构夹具：1 个集团、会所 A / B、1 名只在会所 A 任职的员工。
+#
+# 不变量（app/matrix.py 加载时校验，examples 见 tests/test_role_matrix_fixture.py）：
+#   - 角色里出现的权限点必须在 catalog 里；
+#   - catalog 里的每个权限点必须被 contract 的 allowed / forbidden 恰好覆盖一次，且两集合不相交；
+#   - contract.allowed 的 scope 必须与角色里声明的 scope 一致；
+#   - 任何 assignment 的 site / role / principal 必须存在。
+version: 1
+
+org:
+  id: "org-group-fictional"
+  name: "虚构集团"
+
+sites:
+  - id: "site-hs-a"
+    code: "A"
+    name: "会所A"
+  - id: "site-hs-b"
+    code: "B"
+    name: "会所B"
+
+# 权限点目录：19 个权限点全部登记（含本角色拿不到的 12 个）。
+# resource 用于探针路由的记录归属说明，不代表授权。
+catalog:
+  - {code: "opp.demand.read", name: "商机需求读取", resource: "opportunity_demand"}
+  - {code: "crm.member.read_basic", name: "会员基础资料读取", resource: "crm_member"}
+  - {code: "kb.article.read", name: "知识库文章读取", resource: "kb_article"}
+  - {code: "opp.demand.write", name: "商机需求写入", resource: "opportunity_demand", writable: true}
+  - {code: "opp.match.write", name: "商机撮合写入", resource: "opportunity_match", writable: true}
+  - {code: "event.read", name: "活动读取", resource: "event"}
+  - {code: "ai.assistant.use", name: "AI 助手使用", resource: "ai_assistant"}
+  - {code: "opp.assign", name: "商机分配", resource: "opportunity_demand"}
+  - {code: "crm.member.read", name: "会员完整资料读取", resource: "crm_member"}
+  - {code: "crm.member.write", name: "会员写入", resource: "crm_member"}
+  - {code: "crm.contact.read_sensitive", name: "联系人敏感信息读取", resource: "crm_contact"}
+  - {code: "crm.export", name: "会员数据导出", resource: "crm_member"}
+  - {code: "lead.prospect.read", name: "线索读取", resource: "lead_prospect"}
+  - {code: "lead.prospect.write", name: "线索写入", resource: "lead_prospect"}
+  - {code: "front.visitor.write", name: "前台访客登记写入", resource: "front_visitor"}
+  - {code: "event.manage", name: "活动管理", resource: "event"}
+  - {code: "dash.exec.read", name: "经营驾驶舱读取", resource: "dashboard"}
+  - {code: "iam.user.read", name: "用户与角色读取", resource: "iam"}
+  - {code: "sys.config.manage", name: "系统配置管理", resource: "system_config"}
+
+roles:
+  # 本单被测角色：site 级。org 范围不是"全集团随便看"，而是由会所 A 的这条任职派生，
+  # 因此只在以会所 A 身份操作时成立（X-Site-Id: B 时该任职不存在，全部 403）。
+  - code: opportunity_manager
+    name: 商机经理
+    level: site
+    permissions:
+      opp.demand.read: {scope: org}
+      crm.member.read_basic: {scope: org}
+      kb.article.read: {scope: org}
+      opp.demand.write: {scope: self}
+      opp.match.write: {scope: self}
+      event.read: {scope: site}
+      ai.assistant.use: {scope: self}
+
+  # 同矩阵里的对照角色：证明 opp.assign / event.manage / front.visitor.write 是"平台里有、
+  # 但商机经理不该有"，而不是拼错的权限码。
+  - code: site_ops
+    name: 会所运营
+    level: site
+    permissions:
+      event.read: {scope: site}
+      event.manage: {scope: site}
+      front.visitor.write: {scope: site}
+
+assignments:
+  - principal_id: "emp-opp-tester"
+    role: opportunity_manager
+    site: "site-hs-a"
+
+# 虚构夹具：集团 1 个、会所 A/B、被测员工只在会所 A 有任职。
+test_data:
+  principals:
+    - {id: "emp-opp-tester", name: "商机测试员（虚构）", site: "site-hs-a"}
+    - {id: "emp-colleague", name: "同事甲（虚构）", site: "site-hs-a"}
+    - {id: "emp-site-b", name: "会所B同事（虚构）", site: "site-hs-b"}
+  records:
+    # 会所 A，本人 3 条
+    - {id: "rec-a-self-1", site: "site-hs-a", owner: "emp-opp-tester", title: "虚构需求·会员空间联营", stage: "following", amount_cents: 120000}
+    - {id: "rec-a-self-2", site: "site-hs-a", owner: "emp-opp-tester", title: "虚构需求·年度场地包", stage: "proposal", amount_cents: 360000}
+    - {id: "rec-a-self-3", site: "site-hs-a", owner: "emp-opp-tester", title: "虚构需求·产业对接会", stage: "new", amount_cents: 80000}
+    # 会所 A，同事 3 条
+    - {id: "rec-a-peer-1", site: "site-hs-a", owner: "emp-colleague", title: "虚构需求·品牌联展", stage: "following", amount_cents: 150000}
+    - {id: "rec-a-peer-2", site: "site-hs-a", owner: "emp-colleague", title: "虚构需求·会员日", stage: "new", amount_cents: 60000}
+    - {id: "rec-a-peer-3", site: "site-hs-a", owner: "emp-colleague", title: "虚构需求·培训场地", stage: "won", amount_cents: 90000}
+    # 会所 B，3 条
+    - {id: "rec-b-1", site: "site-hs-b", owner: "emp-site-b", title: "虚构需求·会所B联合招商", stage: "following", amount_cents: 220000}
+    - {id: "rec-b-2", site: "site-hs-b", owner: "emp-site-b", title: "虚构需求·会所B路演", stage: "new", amount_cents: 70000}
+    - {id: "rec-b-3", site: "site-hs-b", owner: "emp-site-b", title: "虚构需求·会所B会员招募", stage: "proposal", amount_cents: 180000}
+    # 软删除的 1 条：探针不得计入，也不得被 PATCH 到
+    - {id: "rec-a-self-deleted", site: "site-hs-a", owner: "emp-opp-tester", title: "虚构需求·已作废", stage: "lost", amount_cents: 10000, deleted: true}
+
+# 任务书（工单 #3015）逐字抄下来的验收口径；用例以此为准，matrix 与它不一致即失败。
+contract:
+  task: "3015"
+  role: opportunity_manager
+  allowed:
+    - {code: "opp.demand.read", scope: org}
+    - {code: "crm.member.read_basic", scope: org}
+    - {code: "kb.article.read", scope: org}
+    - {code: "opp.demand.write", scope: self}
+    - {code: "opp.match.write", scope: self}
+    - {code: "event.read", scope: site}
+    - {code: "ai.assistant.use", scope: self}
+  forbidden:
+    - "opp.assign"
+    - "crm.member.read"
+    - "crm.member.write"
+    - "crm.contact.read_sensitive"
+    - "crm.export"
+    - "lead.prospect.read"
+    - "lead.prospect.write"
+    - "front.visitor.write"
+    - "event.manage"
+    - "dash.exec.read"
+    - "iam.user.read"
+    - "sys.config.manage"

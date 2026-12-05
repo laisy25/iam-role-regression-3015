@@ -1,0 +1,7 @@
+driver: postgresql
+server: PostgreSQL 16.9, compiled by Visual C++ build 1943, 64-bit
+url: postgresql+psycopg://postgres@127.0.0.1:5544/iam3015
+rows_after_seed: 10
+columns: id character varying, org_id character varying, site_id character varying, owner_id character varying, title character varying, stage character varying, amount_cents bigint, created_at timestamp with time zone, created_by character varying, updated_at timestamp with time zone, deleted_at timestamp with time zone
+
+本机未启用 Docker；以上为真实运行实例的实际版本，测试与转录都跑在它上面。
