@@ -1,0 +1,16 @@
+# CI 运行记录（GitHub Actions，真实运行，非本地伪造）
+
+repo:       https://github.com/laisy25/iam-role-regression-3015
+run:        https://github.com/laisy25/iam-role-regression-3015/actions/runs/47551765808
+workflow:   tests / job "pytest (PostgreSQL 16)"
+trigger:    push to main (commit 26c4d45)
+conclusion: success
+runner:     ubuntu-latest, Python 3.12
+database:   services: postgres:16 (健康检查通过后开始跑)
+
+日志摘录（Run permission regression suite）：
+    collected 97 items
+    ============================== 97 passed in 1.07s ==============================
+
+JUnit 产物：该 run 的 artifact "junit-role-opportunity-manager"。
+本机等价验证（PostgreSQL 16.9）：evidence/tests.txt 的末行是 97 passed in 1.08s。
